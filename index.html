@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>What Should I Watch?</title>
+  <meta name="description" content="A sleek microsite that helps you pick a Netflix movie or series by genre." />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800;900&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root{
+      --glass: rgba(255,255,255,0.06);
+      --glass-border: rgba(255,255,255,0.12);
+    }
+    html, body { height: 100%; }
+    body { font-family: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, 'Helvetica Neue', Arial, 'Noto Sans', 'Apple Color Emoji','Segoe UI Emoji'; }
+
+    /* Nike-ish vibes: bold type, big spacing, clean, high contrast */
+    .hero-title { letter-spacing: -0.02em; }
+    .accent-gradient {
+      background: conic-gradient(from 180deg at 50% 50%, #ffffff0a, #ffffff05 40%, #ffffff10 60%, #ffffff05 100%);
+    }
+    .bg-noise::before{
+      content:""; position:absolute; inset:0; pointer-events:none; opacity:.05; mix-blend:soft-light;
+      background-image:url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120"><filter id="n"><feTurbulence type="fractalNoise" baseFrequency="0.8" numOctaves="4" stitchTiles="stitch"/></filter><rect width="100%" height="100%" filter="url(%23n)" opacity="0.5"/></svg>');
+      background-size: 300px 300px;
+    }
+    .glass { background: var(--glass); border: 1px solid var(--glass-border); backdrop-filter: blur(10px); }
+
+    /* Floating blobs */
+    .blob { filter: blur(60px); opacity: .4; animation: float 12s ease-in-out infinite; }
+    .blob:nth-child(2){ animation-duration: 16s; }
+    .blob:nth-child(3){ animation-duration: 20s; }
+    @keyframes float{ 0%{ transform: translateY(0) translateX(0);} 50%{ transform: translateY(-20px) translateX(20px);} 100%{ transform: translateY(0) translateX(0);} }
+
+    /* Chips */
+    .chip { transition: all .15s ease; border:1px solid transparent; }
+    .chip:hover { transform: translateY(-1px); }
+    .chip[data-active="true"]{ background: #fff; color: #000; border-color: #000; }
+
+    /* Result motion */
+    .pop { animation: pop .35s ease; }
+    @keyframes pop { 0% { transform: scale(.94); opacity:.5 } 100% { transform: scale(1); opacity:1 } }
+
+    /* Buttons */
+    .btn { transition: transform .12s ease, box-shadow .12s ease; }
+    .btn:active { transform: translateY(1px); }
+
+    /* Modal */
+    .modal[open] { display: grid; place-items: center; }
+    .modal::backdrop { background: rgba(0,0,0,.6); backdrop-filter: blur(4px); }
+
+    /* Tooltip */
+    .tip { position: relative; }
+    .tip:hover:after {
+      content: attr(data-tip);
+      position: absolute; bottom: 120%; left: 50%; transform: translateX(-50%);
+      white-space: nowrap; font-size: .75rem; background: #111; color:#fff; padding:.35rem .5rem; border-radius:.5rem; border:1px solid #222;
+    }
+  </style>
+</head>
+<body class="bg-black text-white selection:bg-white selection:text-black">
+  <!-- Backdrop -->
+  <div class="fixed inset-0 -z-10 overflow-hidden bg-noise">
+    <div class="absolute -top-10 -left-10 w-80 h-80 rounded-full blob" style="background:radial-gradient(circle at 30% 30%, #f43f5e, transparent 60%)"></div>
+    <div class="absolute top-20 right-10 w-96 h-96 rounded-full blob" style="background:radial-gradient(circle at 30% 30%, #22d3ee, transparent 60%)"></div>
+    <div class="absolute bottom-0 left-1/2 -translate-x-1/2 w-[40rem] h-[40rem] rounded-full blob" style="background:radial-gradient(circle at 60% 40%, #a78bfa, transparent 60%)"></div>
+  </div>
+
+  <!-- Nav -->
+  <header class="max-w-7xl mx-auto px-6 pt-8 flex items-center justify-between">
+    <a class="font-black text-xl tracking-tight">WATCH<span class="text-neutral-400">/PICK</span></a>
+    <nav class="flex items-center gap-3">
+      <button id="btnCustomize" class="btn glass rounded-xl px-4 py-2 text-sm">Customize</button>
+      <a href="#" id="btnGithub" class="btn rounded-xl px-4 py-2 text-sm bg-white text-black">GitHub</a>
+    </nav>
+  </header>
+
+  <!-- Hero -->
+  <section class="max-w-7xl mx-auto px-6 pt-12 pb-8">
+    <div class="grid md:grid-cols-2 gap-8 items-center">
+      <div>
+        <h1 class="hero-title text-5xl md:text-7xl font-black leading-[0.95]">
+          Stop scrolling. <span class="text-neutral-400">Start watching.</span>
+        </h1>
+        <p class="mt-5 text-neutral-300 max-w-xl">Pick <span class="font-semibold">Movie</span> or <span class="font-semibold">Series</span>, choose a genre, hit the dice. Clean, fast, and a little dramatic—just like your queue.</p>
+        <div class="mt-6 flex flex-wrap items-center gap-3">
+          <button id="rollAll" class="btn rounded-2xl bg-white text-black px-6 py-3 font-semibold flex items-center gap-2"> 
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm8 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM7 15a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-5-4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
+            Surprise me
+          </button>
+          <button id="copyLink" class="btn glass rounded-2xl px-5 py-3">Share current filter</button>
+        </div>
+      </div>
+      <div class="accent-gradient glass rounded-3xl p-5 md:p-8">
+        <div class="grid gap-4">
+          <div class="flex items-center justify-between gap-3">
+            <div class="flex gap-2 bg-white/5 p-1 rounded-xl">
+              <button class="btn basis-1/2 grow px-4 py-2 rounded-lg font-semibold" id="btnMovie">Movie</button>
+              <button class="btn basis-1/2 grow px-4 py-2 rounded-lg font-semibold" id="btnSeries">Series</button>
+            </div>
+            <button id="roll" class="btn bg-white text-black rounded-xl px-4 py-2 font-semibold flex items-center gap-2 tip" data-tip="Randomize (current type & genre)">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm3 4a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm8 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zM7 15a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm10 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2zm-5-4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></svg>
+              Roll
+            </button>
+          </div>
+
+          <div>
+            <div class="text-xs uppercase tracking-wider text-neutral-400 mb-2">Genres</div>
+            <div id="genres" class="flex flex-wrap gap-2"></div>
+          </div>
+
+          <div class="glass rounded-2xl p-5 md:p-6">
+            <div class="text-xs uppercase tracking-wider text-neutral-400">Your pick</div>
+            <div id="result" class="mt-2 text-2xl md:text-3xl font-black leading-tight min-h-[2.5rem]">—</div>
+            <div class="mt-3 flex flex-wrap items-center gap-3">
+              <a id="openNetflix" target="_blank" rel="noopener" class="btn bg-white text-black rounded-xl px-4 py-2 font-semibold">Open on Netflix</a>
+              <a id="openGoogle" target="_blank" rel="noopener" class="btn glass rounded-xl px-4 py-2">Search on Google</a>
+              <button id="saveFav" class="btn glass rounded-xl px-4 py-2">Save to Favorites</button>
+            </div>
+          </div>
+
+          <div class="grid md:grid-cols-2 gap-4">
+            <div class="glass rounded-2xl p-4">
+              <div class="text-xs uppercase tracking-wider text-neutral-400 mb-2">Recent rolls</div>
+              <div id="history" class="text-sm text-neutral-300 flex flex-wrap gap-2"></div>
+            </div>
+            <div class="glass rounded-2xl p-4">
+              <div class="flex items-center justify-between mb-2">
+                <div class="text-xs uppercase tracking-wider text-neutral-400">Favorites</div>
+                <button id="clearFavs" class="text-xs text-neutral-400 hover:text-white">Clear</button>
+              </div>
+              <div id="favs" class="text-sm text-neutral-300 flex flex-wrap gap-2"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <footer class="max-w-7xl mx-auto px-6 pb-12 mt-10 text-neutral-500 text-sm">
+    <p>Not affiliated with Netflix. Availability varies by region—this tool just helps you pick a title and search for it.</p>
+  </footer>
+
+  <!-- Customize Modal -->
+  <dialog id="customizeModal" class="modal rounded-2xl p-0 w-[min(900px,92vw)] bg-transparent">
+    <div class="glass rounded-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-5 py-4 border-b border-white/10">
+        <h3 class="font-bold">Customize Catalog</h3>
+        <button id="closeCustomize" class="btn glass rounded-lg px-3 py-1.5">Close</button>
+      </div>
+      <div class="p-5 grid gap-4">
+        <p class="text-sm text-neutral-300">Paste/edit JSON for <code>movie</code> and <code>series</code> by genre. Your edits save to your browser (localStorage). You can also reset to default.</p>
+        <textarea id="catalogEditor" class="w-full h-72 p-4 rounded-xl bg-black/60 border border-white/10 font-mono text-sm" spellcheck="false"></textarea>
+        <div class="flex items-center gap-3">
+          <button id="saveCatalog" class="btn bg-white text-black rounded-xl px-4 py-2 font-semibold">Save</button>
+          <button id="resetCatalog" class="btn glass rounded-xl px-4 py-2">Reset to default</button>
+          <button id="downloadCatalog" class="btn glass rounded-xl px-4 py-2">Download JSON</button>
+          <label class="btn glass rounded-xl px-4 py-2 cursor-pointer">
+            Upload JSON <input type="file" id="uploadCatalog" accept="application/json" class="hidden" />
+          </label>
+        </div>
+      </div>
+    </div>
+  </dialog>
+
+  <script>
+    const DEFAULT_CATALOG = {
+      movie: {
+        action: ["Extraction","The Old Guard","Triple Frontier","6 Underground","Kate","Outside the Wire","The Gray Man"],
+        comedy: ["The Mitchells vs. The Machines","Murder Mystery","Dolemite Is My Name","Always Be My Maybe","The Nice Guys","Game Night"],
+        drama: ["The Irishman","Marriage Story","Roma","Pieces of a Woman","Ma Rainey's Black Bottom"],
+        thriller: ["Bird Box","The Platform","I Care a Lot","Reptile","Fractured","Hush"],
+        romance: ["To All the Boys I've Loved Before","The Half of It","Your Place or Mine","Set It Up","Love at First Sight"],
+        scifi: ["The Adam Project","I Am Mother","Project Power","Space Sweepers","ARQ"]
+      },
+      series: {
+        action: ["Money Heist","The Night Agent","Kingdom","Daredevil","Alice in Borderland"],
+        comedy: ["Sex Education","Never Have I Ever","Derry Girls","Emily in Paris","The Good Place"],
+        drama: ["The Crown","Ozark","Mindhunter","Narcos","The Queen's Gambit"],
+        thriller: ["You","Dark","Black Mirror","Stranger Things","Bodyguard"],
+        romance: ["Bridgerton","Heartstopper","Love","Dash & Lily","Virgin River"],
+        scifi: ["3 Body Problem","Stranger Things","Black Mirror","Altered Carbon","The OA"]
+      }
+    };
+
+    const el = (id) => document.getElementById(id);
+    const genresWrap = el('genres');
+    const resultEl = el('result');
+    const historyEl = el('history');
+    const favsEl = el('favs');
+    const openNetflix = el('openNetflix');
+    const openGoogle = el('openGoogle');
+
+    const btnMovie = el('btnMovie');
+    const btnSeries = el('btnSeries');
+    const rollBtn = el('roll');
+    const rollAllBtn = el('rollAll');
+    const copyLinkBtn = el('copyLink');
+
+    // Modal
+    const customizeModal = el('customizeModal');
+    const btnCustomize = el('btnCustomize');
+    const closeCustomize = el('closeCustomize');
+    const catalogEditor = el('catalogEditor');
+    const saveCatalog = el('saveCatalog');
+    const resetCatalog = el('resetCatalog');
+    const downloadCatalog = el('downloadCatalog');
+    const uploadCatalog = el('uploadCatalog');
+
+    // State
+    let state = {
+      type: new URLSearchParams(location.hash.slice(1)).get('type') || 'movie',
+      genre: new URLSearchParams(location.hash.slice(1)).get('genre') || 'action',
+      catalog: loadCatalog(),
+      history: JSON.parse(localStorage.getItem('ws_history') || '[]'),
+      favs: JSON.parse(localStorage.getItem('ws_favs') || '[]')
+    };
+
+    // Init
+    init();
+
+    function init(){
+      setType(state.type);
+      renderGenres();
+      renderHistory();
+      renderFavs();
+      applyActiveButtons();
+      if(!getPool().length){ state.genre = firstGenre(); renderGenres(); }
+      updateShareLink();
+      // Prefill customize editor
+      catalogEditor.value = JSON.stringify(state.catalog, null, 2);
+    }
+
+    function loadCatalog(){
+      try { return JSON.parse(localStorage.getItem('ws_catalog')) || structuredClone(DEFAULT_CATALOG); }
+      catch { return structuredClone(DEFAULT_CATALOG); }
+    }
+
+    function saveCatalogToStorage(){ localStorage.setItem('ws_catalog', JSON.stringify(state.catalog)); }
+    function saveHistory(){ localStorage.setItem('ws_history', JSON.stringify(state.history.slice(-12))); }
+    function saveFavs(){ localStorage.setItem('ws_favs', JSON.stringify(state.favs.slice(0, 24))); }
+
+    function firstGenre(){ return Object.keys(state.catalog[state.type])[0] || 'action'; }
+
+    function setType(t){ state.type = t; applyActiveButtons(); renderGenres(); updateShareLink(); }
+
+    function applyActiveButtons(){
+      const active = (btn, on) => { btn.className = `btn basis-1/2 grow px-4 py-2 rounded-lg font-semibold ${on ? 'bg-white text-black' : 'text-white/80 hover:text-white'}` };
+      active(btnMovie, state.type === 'movie');
+      active(btnSeries, state.type === 'series');
+    }
+
+    function renderGenres(){
+      genresWrap.innerHTML = '';
+      const genres = Object.keys(state.catalog[state.type] || {});
+      if(genres.length === 0){ genresWrap.innerHTML = `<div class='text-neutral-400'>No genres. Add some in Customize.</div>`; return; }
+      if(!state.genre || !genres.includes(state.genre)) state.genre = genres[0];
+      genres.forEach(g => {
+        const b = document.createElement('button');
+        b.className = 'chip px-3 py-1.5 rounded-xl bg-white/5 hover:bg-white/10 text-sm';
+        b.dataset.active = (g === state.genre);
+        b.textContent = g.charAt(0).toUpperCase() + g.slice(1);
+        b.onclick = () => { state.genre = g; document.querySelectorAll('.chip').forEach(c => c.dataset.active = 'false'); b.dataset.active = 'true'; updateShareLink(); };
+        genresWrap.appendChild(b);
+      });
+    }
+
+    function getPool(){
+      const byGenre = state.catalog[state.type]?.[state.genre] || [];
+      return byGenre;
+    }
+
+    function pick(){
+      const pool = getPool();
+      if(pool.length === 0){ showResult('Add some titles in Customize →'); return; }
+      const idx = Math.floor(Math.random() * pool.length);
+      const title = pool[idx];
+      showResult(title);
+      state.history.push({ title, type: state.type, genre: state.genre, ts: Date.now() });
+      state.history = state.history.slice(-12);
+      renderHistory();
+      saveHistory();
+    }
+
+    function pickAll(){
+      const all = ['movie','series'].flatMap(t => Object.values(state.catalog[t]||{}).flat());
+      if(all.length === 0){ showResult('Add some titles in Customize →'); return; }
+      const title = all[Math.floor(Math.random()*all.length)];
+      showResult(title);
+      state.history.push({ title, type: 'any', genre: 'any', ts: Date.now() });
+      state.history = state.history.slice(-12);
+      renderHistory();
+      saveHistory();
+    }
+
+    function showResult(title){
+      resultEl.textContent = title;
+      resultEl.classList.remove('pop'); void resultEl.offsetWidth; resultEl.classList.add('pop');
+      const q = encodeURIComponent(title);
+      openNetflix.href = `https://www.netflix.com/search?q=${q}`;
+      openGoogle.href = `https://www.google.com/search?q=${q}+site%3Anetflix.com`;
+    }
+
+    function renderHistory(){
+      historyEl.innerHTML = '';
+      state.history.slice().reverse().forEach(item => {
+        const b = document.createElement('button');
+        b.className = 'px-2.5 py-1 rounded-lg bg-white/5 hover:bg-white/10';
+        b.textContent = item.title;
+        b.onclick = () => showResult(item.title);
+        historyEl.appendChild(b);
+      });
+    }
+
+    function renderFavs(){
+      favsEl.innerHTML = '';
+      state.favs.forEach(title => {
+        const wrap = document.createElement('div');
+        wrap.className = 'flex items-center gap-2 px-2.5 py-1 rounded-lg bg-white/5';
+        const a = document.createElement('a');
+        a.textContent = title; a.target = '_blank'; a.rel='noopener'; a.href = `https://www.netflix.com/search?q=${encodeURIComponent(title)}`;
+        const x = document.createElement('button');
+        x.textContent = '×'; x.className = 'text-neutral-400 hover:text-white'; x.onclick = () => { state.favs = state.favs.filter(f => f!==title); saveFavs(); renderFavs(); }
+        wrap.append(a, x);
+        favsEl.appendChild(wrap);
+      });
+    }
+
+    function updateShareLink(){
+      const p = new URLSearchParams({ type: state.type, genre: state.genre });
+      location.hash = p.toString();
+      copyLinkBtn.onclick = async () => {
+        const url = location.origin + location.pathname + '#' + p.toString();
+        try { await navigator.clipboard.writeText(url); copyLinkBtn.textContent = 'Copied!'; setTimeout(()=> copyLinkBtn.textContent='Share current filter', 1000) } catch {
+          prompt('Copy this link:', url);
+        }
+      }
+    }
+
+    // Events
+    btnMovie.onclick = () => setType('movie');
+    btnSeries.onclick = () => setType('series');
+    rollBtn.onclick = pick;
+    rollAllBtn.onclick = pickAll;
+
+    el('saveFav').onclick = () => {
+      const title = resultEl.textContent.trim();
+      if(!title || title === '—') return;
+      if(!state.favs.includes(title)){
+        state.favs.unshift(title);
+        saveFavs();
+        renderFavs();
+      }
+    };
+
+    el('clearFavs').onclick = () => { state.favs = []; saveFavs(); renderFavs(); };
+
+    // Modal wires
+    btnCustomize.onclick = () => { catalogEditor.value = JSON.stringify(state.catalog, null, 2); customizeModal.showModal(); };
+    closeCustomize.onclick = () => customizeModal.close();
+    saveCatalog.onclick = () => {
+      try {
+        const next = JSON.parse(catalogEditor.value);
+        if(!next.movie || !next.series) throw new Error('Catalog should contain "movie" and "series" keys.');
+        state.catalog = next; saveCatalogToStorage(); renderGenres(); customizeModal.close();
+      } catch(err){ alert('Invalid JSON: ' + err.message); }
+    };
+    resetCatalog.onclick = () => { state.catalog = structuredClone(DEFAULT_CATALOG); saveCatalogToStorage(); catalogEditor.value = JSON.stringify(state.catalog, null, 2); renderGenres(); };
+    downloadCatalog.onclick = () => {
+      const blob = new Blob([JSON.stringify(state.catalog, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'catalog.json'; a.click(); URL.revokeObjectURL(a.href);
+    };
+    uploadCatalog.onchange = (e) => {
+      const file = e.target.files?.[0]; if(!file) return;
+      const reader = new FileReader(); reader.onload = () => { try { const data = JSON.parse(reader.result); state.catalog = data; saveCatalogToStorage(); catalogEditor.value = JSON.stringify(state.catalog, null, 2); renderGenres(); } catch(err){ alert('Invalid JSON: '+err.message);} }; reader.readAsText(file);
+    };
+
+    // GitHub link placeholder (replace in your fork)
+    el('btnGithub').onclick = (e) => { e.preventDefault(); alert('Once deployed on GitHub Pages, point this to your repository URL.'); };
+  </script>
+</body>
+</html>
